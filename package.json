@@ -11,6 +11,10 @@
     "@types/node": "^16.18.126",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
+    "https-proxy-agent": "^9.1.0",
+    "mammoth": "^1.12.0",
+    "node-fetch": "^2.7.0",
+    "pdfjs-dist": "^6.2.108",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-scripts": "5.0.1",
@@ -40,5 +44,8 @@
       "last 1 firefox version",
       "last 1 safari version"
     ]
+  },
+  "devDependencies": {
+    "http-proxy-middleware": "^4.2.0"
   }
 }

@@ -1,38 +1,141 @@
 .App {
   text-align: center;
-}
-
-.App-logo {
-  height: 40vmin;
-  pointer-events: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .App-logo {
-    animation: App-logo-spin infinite 20s linear;
-  }
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
 }
 
 .App-header {
   background-color: #282c34;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  font-size: calc(10px + 2vmin);
+  padding: 2rem;
   color: white;
 }
 
-.App-link {
-  color: #61dafb;
+.App-header h1 {
+  margin: 0;
+  font-size: 1.8rem;
 }
 
-@keyframes App-logo-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+.App-main {
+  max-width: 900px;
+  margin: 2rem auto;
+  padding: 0 1rem;
+  text-align: left;
+}
+
+.form-section,
+.kilavuz-section,
+.file-section,
+.result-section {
+  margin-bottom: 1.5rem;
+  padding: 1rem;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #fafafa;
+}
+
+label {
+  display: block;
+  margin-bottom: 1rem;
+  font-weight: 600;
+}
+
+select,
+input[type='file'] {
+  display: block;
+  width: 100%;
+  margin-top: 0.5rem;
+  padding: 0.5rem;
+  font-size: 1rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.kilavuz-section ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.kilavuz-section li {
+  margin-bottom: 0.5rem;
+}
+
+.kilavuz-section button,
+.analyze-button {
+  padding: 0.5rem 1rem;
+  font-size: 1rem;
+  border: 1px solid #007bff;
+  border-radius: 4px;
+  background: #fff;
+  color: #007bff;
+  cursor: pointer;
+}
+
+.kilavuz-section button:hover,
+.analyze-button:hover {
+  background: #007bff;
+  color: #fff;
+}
+
+.kilavuz-section button.active {
+  background: #007bff;
+  color: #fff;
+}
+
+.kilavuz-section button:disabled,
+.analyze-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.analyze-button {
+  display: block;
+  width: 100%;
+  padding: 0.75rem;
+  font-size: 1.1rem;
+  margin-bottom: 1.5rem;
+}
+
+.error {
+  color: #721c24;
+  background: #f8d7da;
+  padding: 1rem;
+  border-radius: 4px;
+  margin-bottom: 1rem;
+}
+
+.info {
+  color: #0c5460;
+  background: #d1ecf1;
+  padding: 1rem;
+  border-radius: 4px;
+  margin-bottom: 1rem;
+}
+
+pre {
+  background: #f4f4f4;
+  padding: 1rem;
+  border-radius: 4px;
+  overflow-x: auto;
+  font-size: 0.9rem;
+}
+
+pre.copyable {
+  cursor: pointer;
+  border: 1px dashed #ccc;
+  transition: background 0.2s;
+}
+
+pre.copyable:hover {
+  background: #e8f4ff;
+  border-color: #007bff;
+}
+
+.copied-badge {
+  font-size: 0.75rem;
+  color: #155724;
+  background: #d4edda;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  margin-left: 0.5rem;
+  vertical-align: middle;
 }
