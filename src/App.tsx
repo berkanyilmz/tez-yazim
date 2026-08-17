@@ -30,6 +30,16 @@ function App() {
   const [rawResponse, setRawResponse] = useState<string>('');
   const [copied, setCopied] = useState(false);
 
+  const [accessToken, setAccessToken] = useState('');
+  const [refreshToken, setRefreshToken] = useState('');
+  const [journalId, setJournalId] = useState('5cb47c75-af7c-49b9-b38d-e75a96a7f566');
+  const [apiLoading, setApiLoading] = useState(false);
+  const [updateLoading, setUpdateLoading] = useState(false);
+  const [updateMessage, setUpdateMessage] = useState<string | null>(null);
+  const [tokenRefreshedMessage, setTokenRefreshedMessage] = useState<string | null>(null);
+  const [createJournalLoading, setCreateJournalLoading] = useState(false);
+  const [createJournalMessage, setCreateJournalMessage] = useState<string | null>(null);
+
   useEffect(() => {
     fetch('/universities.json')
       .then((res) => {
@@ -77,6 +87,7 @@ function App() {
     setDocText('');
     setResult(null);
     setRawResponse('');
+    setCreateJournalMessage(null);
   }, [selectedUni]);
 
   useEffect(() => {
@@ -84,6 +95,7 @@ function App() {
     setDocText('');
     setResult(null);
     setRawResponse('');
+    setCreateJournalMessage(null);
   }, [selectedInstitute]);
 
   const handleReadKilavuz = async (kilavuz: Kilavuz) => {
@@ -148,9 +160,175 @@ ${userText ? 'Kullanıcının kendi tez/doküman metni:\n' + userText + '\n\n' :
     }
   };
 
+  const applyRefreshedTokens = (response: Response) => {
+    const newAccess = response.headers.get('X-Refreshed-Access-Token');
+    const newRefresh = response.headers.get('X-Refreshed-Refresh-Token');
+    if (newAccess) {
+      setAccessToken(newAccess);
+      if (newRefresh) {
+        setRefreshToken(newRefresh);
+      }
+      setTokenRefreshedMessage('Access token yenilendi.');
+      setTimeout(() => setTokenRefreshedMessage(null), 4000);
+    }
+  };
+
+  const handleFetchJournalRules = async () => {
+    if (!accessToken.trim() || !journalId.trim()) {
+      setError('Access token ve Journal ID alanları zorunludur.');
+      return;
+    }
+    setApiLoading(true);
+    setError(null);
+    setTokenRefreshedMessage(null);
+    setResult(null);
+    setRawResponse('');
+    setDocText('');
+    try {
+      const response = await fetch('/api/journal-rules', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          journalId: journalId.trim(),
+          accessToken: accessToken.trim(),
+          refreshToken: refreshToken.trim(),
+        }),
+      });
+
+      applyRefreshedTokens(response);
+      const text = await response.text();
+      setRawResponse(text);
+
+      if (!response.ok) {
+        throw new Error(`API isteği başarısız: ${response.status} ${response.statusText}\n${text.slice(0, 500)}`);
+      }
+
+      let parsed: any = null;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        // Yanıt JSON değil, sadece metin olarak işlemeye devam et
+      }
+
+      if (parsed && typeof parsed === 'object' && parsed.rules) {
+        setResult(parsed as RulesResponse);
+      }
+
+      const docTextValue = typeof parsed === 'object' ? JSON.stringify(parsed, null, 2) : text;
+      setDocText(docTextValue);
+    } catch (err: any) {
+      setError(err.message || 'API isteği sırasında hata oluştu');
+    } finally {
+      setApiLoading(false);
+    }
+  };
+
+  const handleUpdateJournalRules = async () => {
+    if (!accessToken.trim() || !journalId.trim()) {
+      setError('Access token ve Journal ID alanları zorunludur.');
+      return;
+    }
+
+    let rules: any = null;
+    if (result && result.rules) {
+      rules = result.rules;
+    } else if (rawResponse) {
+      try {
+        const parsed = JSON.parse(rawResponse);
+        if (parsed && parsed.rules) {
+          rules = parsed.rules;
+        }
+      } catch {
+        // parse edilemedi
+      }
+    }
+
+    if (!rules) {
+      setError('Gönderilecek rules verisi bulunamadı. Önce Ollama ile analiz yapın veya API\'den kuralları çekin.');
+      return;
+    }
+
+    setUpdateLoading(true);
+    setError(null);
+    setUpdateMessage(null);
+    setTokenRefreshedMessage(null);
+    try {
+      const response = await fetch('/api/journal-rules-update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          journalId: journalId.trim(),
+          accessToken: accessToken.trim(),
+          refreshToken: refreshToken.trim(),
+          rules,
+        }),
+      });
+
+      applyRefreshedTokens(response);
+      const text = await response.text();
+      if (!response.ok) {
+        throw new Error(`Güncelleme başarısız: ${response.status} ${response.statusText}\n${text.slice(0, 500)}`);
+      }
+      setUpdateMessage('Kurallar başarıyla API\'ye gönderildi.');
+    } catch (err: any) {
+      setError(err.message || 'Kurallar API\'ye gönderilirken hata oluştu');
+    } finally {
+      setUpdateLoading(false);
+    }
+  };
+
+  const handleCreateJournal = async () => {
+    if (!selectedUniversity || !selectedEnstitu) {
+      setError('Üniversite ve enstitü seçimi zorunludur.');
+      return;
+    }
+    setCreateJournalLoading(true);
+    setError(null);
+    setCreateJournalMessage(null);
+    try {
+      const response = await fetch('/api/journals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: `${selectedUniversity.ad} - ${selectedEnstitu.ad}`,
+          publisher: selectedUniversity.ad,
+          country: 'Türkiye',
+          language: 'tr',
+          subjects: [],
+        }),
+      });
+
+      applyRefreshedTokens(response);
+      const text = await response.text();
+
+      if (!response.ok) {
+        throw new Error(`Journal oluşturma başarısız: ${response.status} ${response.statusText}\n${text.slice(0, 500)}`);
+      }
+
+      let parsed: any = null;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        // Yanıt JSON değil, sadece metin olarak işlemeye devam et
+      }
+
+      const newId = parsed?.id || parsed?.data?.id;
+      if (!newId) {
+        throw new Error('API yanıtında id bilgisi bulunamadı.');
+      }
+
+      setJournalId(newId);
+      setCreateJournalMessage(`Journal oluşturuldu: ${newId}`);
+    } catch (err: any) {
+      setError(err.message || 'Journal oluşturulurken hata oluştu');
+    } finally {
+      setCreateJournalLoading(false);
+    }
+  };
+
   const handleAnalyze = async () => {
     if (!docText) {
-      setError('Önce bir kılavuz seçip okutmalısınız.');
+      setError('Önce bir kılavuz seçip okutmalısınız veya API\'den kuralları çekmelisiniz.');
       return;
     }
     setAnalyzing(true);
@@ -267,6 +445,45 @@ Kurallar:
 
       <main className="App-main">
         {error && <div className="error">Hata: {error}</div>}
+        {tokenRefreshedMessage && <div className="info">{tokenRefreshedMessage}</div>}
+
+        <section className="form-section api-section">
+          <h3>AYBIS API Ayarları</h3>
+          <label>
+            Access Token
+            <input
+              type="password"
+              value={accessToken}
+              onChange={(e) => setAccessToken(e.target.value)}
+              placeholder="Bearer token giriniz"
+            />
+          </label>
+          <label>
+            Refresh Token (opsiyonel)
+            <input
+              type="password"
+              value={refreshToken}
+              onChange={(e) => setRefreshToken(e.target.value)}
+              placeholder="Refresh token giriniz"
+            />
+          </label>
+          <label>
+            Journal ID
+            <input
+              type="text"
+              value={journalId}
+              onChange={(e) => setJournalId(e.target.value)}
+              placeholder="5cb47c75-af7c-49b9-b38d-e75a96a7f566"
+            />
+          </label>
+          <button
+            className="analyze-button"
+            onClick={handleFetchJournalRules}
+            disabled={apiLoading}
+          >
+            {apiLoading ? 'API\'den Kurallar Çekiliyor...' : 'Kuralları API\'den Çek'}
+          </button>
+        </section>
 
         <section className="form-section">
           <label>
@@ -299,6 +516,17 @@ Kurallar:
               ))}
             </select>
           </label>
+
+          {selectedUniversity && selectedEnstitu && (
+            <button
+              className="analyze-button"
+              onClick={handleCreateJournal}
+              disabled={createJournalLoading}
+            >
+              {createJournalLoading ? 'Oluşturuluyor...' : 'Üniversite + Enstitü Ekle'}
+            </button>
+          )}
+          {createJournalMessage && <div className="info">{createJournalMessage}</div>}
         </section>
 
         {selectedEnstitu && availableKilavuzlar.length > 0 && (
@@ -325,6 +553,14 @@ Kurallar:
         {selectedKilavuz && docText && (
           <section className="info">
             <strong>Seçili kılavuz:</strong> {selectedKilavuz.baslik}
+            <br />
+            <small>Çıkarılan karakter sayısı: {docText.length}</small>
+          </section>
+        )}
+
+        {!selectedKilavuz && docText && rawResponse && (
+          <section className="info">
+            <strong>Kaynak:</strong> AYBIS API
             <br />
             <small>Çıkarılan karakter sayısı: {docText.length}</small>
           </section>
@@ -369,6 +605,19 @@ Kurallar:
             >
               {rawResponse}
             </pre>
+          </section>
+        )}
+
+        {(result || rawResponse) && (
+          <section className="result-section">
+            <button
+              className="analyze-button"
+              onClick={handleUpdateJournalRules}
+              disabled={updateLoading}
+            >
+              {updateLoading ? 'API\'ye Gönderiliyor...' : 'Oluşan Kuralları API\'ye Gönder (PUT)'}
+            </button>
+            {updateMessage && <div className="info">{updateMessage}</div>}
           </section>
         )}
       </main>

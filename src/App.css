@@ -32,6 +32,17 @@
   background: #fafafa;
 }
 
+.api-section {
+  background: #f0f7ff;
+  border-color: #b8daff;
+}
+
+.api-section h3 {
+  margin-top: 0;
+  margin-bottom: 1rem;
+  color: #004085;
+}
+
 label {
   display: block;
   margin-bottom: 1rem;
@@ -39,7 +50,9 @@ label {
 }
 
 select,
-input[type='file'] {
+input[type='file'],
+input[type='text'],
+input[type='password'] {
   display: block;
   width: 100%;
   margin-top: 0.5rem;
@@ -47,6 +60,7 @@ input[type='file'] {
   font-size: 1rem;
   border: 1px solid #ccc;
   border-radius: 4px;
+  box-sizing: border-box;
 }
 
 .kilavuz-section ul {
