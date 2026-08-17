@@ -10,6 +10,12 @@ import {
 
 const OLLAMA_MODEL = 'llama3.1:8b';
 
+function capitalizeWords(text: string): string {
+  return text
+    .toLocaleLowerCase('tr-TR')
+    .replace(/(?:^|\s)\S/g, (match) => match.toLocaleUpperCase('tr-TR'));
+}
+
 function App() {
   const [universities, setUniversities] = useState<University[]>([]);
   const [loading, setLoading] = useState(true);
@@ -163,6 +169,7 @@ ${userText ? 'Kullanıcının kendi tez/doküman metni:\n' + userText + '\n\n' :
   const applyRefreshedTokens = (response: Response) => {
     const newAccess = response.headers.get('X-Refreshed-Access-Token');
     const newRefresh = response.headers.get('X-Refreshed-Refresh-Token');
+    console.log('[applyRefreshedTokens] headers', { newAccess: newAccess ? 'present' : 'missing', newRefresh: newRefresh ? 'present' : 'missing' });
     if (newAccess) {
       setAccessToken(newAccess);
       if (newRefresh) {
@@ -282,19 +289,27 @@ ${userText ? 'Kullanıcının kendi tez/doküman metni:\n' + userText + '\n\n' :
       setError('Üniversite ve enstitü seçimi zorunludur.');
       return;
     }
+    if (!accessToken.trim()) {
+      setError('Access token alanı zorunludur.');
+      return;
+    }
     setCreateJournalLoading(true);
     setError(null);
     setCreateJournalMessage(null);
+    const universityName = capitalizeWords(selectedUniversity.ad);
+    const instituteName = capitalizeWords(selectedEnstitu.ad);
     try {
       const response = await fetch('/api/journals', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: `${selectedUniversity.ad} - ${selectedEnstitu.ad}`,
-          publisher: selectedUniversity.ad,
+          title: `${universityName} - ${instituteName}`,
+          publisher: universityName,
           country: 'Türkiye',
           language: 'tr',
           subjects: [],
+          accessToken: accessToken.trim(),
+          refreshToken: refreshToken.trim(),
         }),
       });
 

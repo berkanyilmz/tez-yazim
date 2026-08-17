@@ -48,20 +48,29 @@ export async function fetchHtmlAsText(url: string): Promise<string> {
   const contentType = response.headers.get('content-type') || '';
   const buffer = await response.arrayBuffer();
 
-  if (contentType.includes('application/pdf') || contentType.includes('application/msword') || contentType.includes('application/vnd.openxmlformats-officedocument')) {
-    return extractDocumentText(url, buffer);
+  if (
+    contentType.includes('application/pdf') ||
+    contentType.includes('application/msword') ||
+    contentType.includes('application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+  ) {
+    return extractDocumentText(url, buffer, contentType);
   }
 
   const html = new TextDecoder().decode(buffer);
   return stripHtml(html);
 }
 
-export async function extractDocumentText(url: string, arrayBuffer: ArrayBuffer): Promise<string> {
+export async function extractDocumentText(url: string, arrayBuffer: ArrayBuffer, contentType?: string): Promise<string> {
   const lower = url.toLowerCase();
-  if (lower.endsWith('.pdf')) {
+  if (lower.endsWith('.pdf') || contentType?.includes('application/pdf')) {
     return extractTextFromPdf(arrayBuffer);
   }
-  if (lower.endsWith('.docx') || lower.endsWith('.doc')) {
+  if (
+    lower.endsWith('.docx') ||
+    lower.endsWith('.doc') ||
+    contentType?.includes('application/vnd.openxmlformats-officedocument.wordprocessingml.document') ||
+    contentType?.includes('application/msword')
+  ) {
     return extractTextFromDocx(arrayBuffer);
   }
   throw new Error('Desteklenmeyen dosya formatı. Sadece PDF ve DOCX desteklenmektedir.');

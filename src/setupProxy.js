@@ -11,6 +11,21 @@ function getAgent(url) {
 
 const AYBIS_BASE_URL = 'https://aybis.netbasari.com.tr';
 
+function extractTokens(data) {
+  if (!data || typeof data !== 'object') return null;
+  const accessToken =
+    data.accessToken ||
+    data.access_token ||
+    data.token ||
+    (data.data && (data.data.accessToken || data.data.access_token || data.data.token));
+  const refreshToken =
+    data.refreshToken ||
+    data.refresh_token ||
+    (data.data && (data.data.refreshToken || data.data.refresh_token));
+  if (!accessToken) return null;
+  return { accessToken, refreshToken };
+}
+
 async function refreshAccessToken(refreshToken) {
   const refreshUrl = `${AYBIS_BASE_URL}/api/auth/refresh`;
   const response = await fetch(refreshUrl, {
@@ -25,10 +40,16 @@ async function refreshAccessToken(refreshToken) {
     throw new Error(`Token yenileme başarısız: ${response.status} ${response.statusText}\n${text.slice(0, 500)}`);
   }
 
-  return await response.json();
+  const data = await response.json();
+  const tokens = extractTokens(data);
+  if (!tokens) {
+    throw new Error('Token yenileme yanıtında accessToken bulunamadı.');
+  }
+  return tokens;
 }
 
 async function fetchWithRefresh({ targetUrl, options, accessToken, refreshToken }) {
+  console.log('[fetchWithRefresh] initial request', targetUrl);
   let response = await fetch(targetUrl, {
     ...options,
     headers: {
@@ -36,22 +57,24 @@ async function fetchWithRefresh({ targetUrl, options, accessToken, refreshToken 
       Authorization: `Bearer ${accessToken}`,
     },
   });
+  console.log('[fetchWithRefresh] initial response status', response.status);
 
   let refreshedTokens = null;
 
   if (response.status === 401 && refreshToken) {
-    try {
-      refreshedTokens = await refreshAccessToken(refreshToken);
-      response = await fetch(targetUrl, {
-        ...options,
-        headers: {
-          ...options.headers,
-          Authorization: `Bearer ${refreshedTokens.accessToken}`,
-        },
-      });
-    } catch (err) {
-      console.error('[token refresh error]', err);
-    }
+    console.log('[fetchWithRefresh] token expired, refreshing...');
+    refreshedTokens = await refreshAccessToken(refreshToken);
+    console.log('[fetchWithRefresh] refreshed tokens', refreshedTokens ? 'ok' : 'null');
+    response = await fetch(targetUrl, {
+      ...options,
+      headers: {
+        ...options.headers,
+        Authorization: `Bearer ${refreshedTokens.accessToken}`,
+      },
+    });
+    console.log('[fetchWithRefresh] retried response status', response.status);
+  } else if (response.status === 401) {
+    console.log('[fetchWithRefresh] 401 received but no refreshToken provided');
   }
 
   return { response, refreshedTokens };
@@ -59,7 +82,8 @@ async function fetchWithRefresh({ targetUrl, options, accessToken, refreshToken 
 
 function forwardResponseHeaders(response, res) {
   response.headers.forEach((value, name) => {
-    if (name.toLowerCase() !== 'content-encoding') {
+    const lower = name.toLowerCase();
+    if (lower !== 'content-encoding' && lower !== 'content-length') {
       res.set(name, value);
     }
   });
@@ -109,6 +133,52 @@ module.exports = function (app) {
     } catch (err) {
       console.error('[auth refresh proxy error]', err);
       res.status(500).send(err.message || 'Token yenileme sırasında hata oluştu');
+    }
+  });
+
+  // AYBIS journals API'sine yeni journal ekleme
+  app.use('/api/journals', async (req, res) => {
+    try {
+      const chunks = [];
+      for await (const chunk of req) {
+        chunks.push(chunk);
+      }
+      const body = Buffer.concat(chunks).toString();
+      const { accessToken, refreshToken, ...journalPayload } = JSON.parse(body || '{}');
+
+      if (!accessToken) {
+        return res.status(400).send('accessToken gereklidir');
+      }
+
+      const targetUrl = `${AYBIS_BASE_URL}/api/journals`;
+      const { response, refreshedTokens } = await fetchWithRefresh({
+        targetUrl,
+        options: {
+          agent: getAgent(targetUrl),
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(journalPayload),
+        },
+        accessToken,
+        refreshToken,
+      });
+
+      res.status(response.status);
+      forwardResponseHeaders(response, res);
+      if (refreshedTokens) {
+        res.set('X-Refreshed-Access-Token', refreshedTokens.accessToken);
+        if (refreshedTokens.refreshToken) {
+          res.set('X-Refreshed-Refresh-Token', refreshedTokens.refreshToken);
+        }
+      }
+      const data = await response.text();
+      res.send(data);
+    } catch (err) {
+      console.error('[journals proxy error]', err);
+      res.status(500).send(err.message || 'Journal oluşturulurken hata oluştu');
     }
   });
 
